@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自律打卡 - Daily Tracker</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --card: #12121a;
+    --border: #2a2a33;
+    --text: #e8e8e8;
+    --muted: #6b6b78;
+    --accent: #00e5e5;
+    --accent-glow: rgba(0, 229, 229, 0.2);
+    --success: #00ff66;
+    --warn: #ffdd00;
+    --danger: #ff4444;
+    --radius: 14px;
+    --transition: 0.2s ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 8px 0;
+  }
+  .header .date {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #00ffff, #00e5e5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* Progress Ring */
+  .progress-section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 8px 0;
+  }
+  .ring-wrap {
+    position: relative;
+    width: 100px;
+    height: 100px;
+  }
+  .ring-wrap svg {
+    transform: rotate(-90deg);
+    width: 100px;
+    height: 100px;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 8;
+  }
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s ease;
+  }
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-text .pct {
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .ring-text .label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .streak-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .streak-box .num {
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--warn);
+  }
+  .streak-box .label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Habit list */
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .habit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .habit-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all var(--transition);
+    user-select: none;
+  }
+  .habit-item:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .habit-item.done {
+    background: #0f1a1a;
+    border-color: #1a3a3a;
+  }
+  .habit-item.done .habit-name {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .check-box {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all var(--transition);
+  }
+  .habit-item.done .check-box {
+    background: var(--success);
+    border-color: var(--success);
+  }
+  .check-box svg {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+  .habit-item.done .check-box svg {
+    opacity: 1;
+  }
+
+  .habit-info { flex: 1; min-width: 0; }
+  .habit-name { font-size: 15px; font-weight: 500; transition: color var(--transition); }
+  .habit-streak {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .habit-streak span { color: var(--warn); font-weight: 600; }
+
+  .habit-delete {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all var(--transition);
+    font-size: 16px;
+  }
+  .habit-item:hover .habit-delete { opacity: 1; }
+  .habit-delete:hover { background: #2a1a1a; color: var(--danger); }
+
+  /* Add habit */
+  .add-form {
+    display: flex;
+    gap: 8px;
+  }
+  .add-form input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border var(--transition);
+  }
+  .add-form input:focus {
+    border-color: var(--accent);
+  }
+  .add-form input::placeholder { color: var(--muted); }
+
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn.ghost:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* Calendar heatmap */
+  .heatmap {
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .heatmap .day {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--border);
+    transition: all var(--transition);
+  }
+  .heatmap .day.lv1 { background: #004040; }
+  .heatmap .day.lv2 { background: #006666; }
+  .heatmap .day.lv3 { background: #009999; }
+  .heatmap .day.lv4 { background: var(--accent); }
+
+  .heatmap-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Celebration */
+  .confetti-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    animation: confetti-fall 1.2s ease-out forwards;
+  }
+  @keyframes confetti-fall {
+    0% { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* Reset button */
+  .footer { text-align: center; margin-top: 8px; }
+
+  @media (max-width: 400px) {
+    .progress-section { gap: 12px; }
+    .ring-wrap { width: 80px; height: 80px; }
+    .ring-wrap svg { width: 80px; height: 80px; }
+    .ring-text .pct { font-size: 22px; }
+    .streak-box .num { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <div class="header">
+    <div class="date" id="dateDisplay"></div>
+    <h1>今日打卡</h1>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-section">
+    <div class="ring-wrap">
+      <svg viewBox="0 0 100 100">
+        <circle class="ring-bg" cx="50" cy="50" r="42"/>
+        <circle class="ring-fg" id="ringFg" cx="50" cy="50" r="42"
+          stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+      </svg>
+      <div class="ring-text">
+        <span class="pct" id="pctText">0%</span>
+        <span class="label" id="doneLabel">0/0</span>
+      </div>
+    </div>
+    <div class="streak-box">
+      <div class="num" id="totalStreak">0</div>
+      <div class="label">连续打卡天数</div>
+    </div>
+  </div>
+
+  <!-- Habits -->
+  <div>
+    <div class="section-title">📋 习惯列表</div>
+    <div class="habit-list" id="habitList"></div>
+  </div>
+
+  <!-- Add form -->
+  <form class="add-form" id="addForm">
+    <input type="text" id="habitInput" placeholder="添加新习惯..." maxlength="30" autocomplete="off">
+    <button type="submit" class="btn">+ 添加</button>
+  </form>
+
+  <!-- Calendar -->
+  <div>
+    <div class="section-title">📅 近 4 周</div>
+    <div class="heatmap" id="heatmap"></div>
+    <div class="heatmap-labels"><span>4 周前</span><span>今天</span></div>
+  </div>
+
+  <!-- Reset -->
+  <div class="footer">
+    <button class="btn ghost" id="resetBtn">重置今日数据</button>
+  </div>
+</div>
+
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+// ===========================================================================
+// 自律打卡 — 纯前端单页应用
+// 数据存储：浏览器 localStorage (key: discipline_tracker_v2)
+// 数据结构见 loadData() 注释
+// ===========================================================================
+(function() {
+  const STORAGE_KEY = 'discipline_tracker_v2';
+  const CIRCUMFERENCE = 2 * Math.PI * 42; // 进度圆环周长 ~263.89
+
+  // =========================================================================
+  // 1. 数据层 —— 从 localStorage 加载、保存
+  // =========================================================================
+  let data = loadData();
+  let today = getToday();
+
+  /** 返回今日日期字符串，格式 "2026-05-21" */
+  function getToday() {
+    return dateStrFrom(new Date());
+  }
+
+  /**
+   * 从 localStorage 读取数据，失败或格式不对则返回默认数据
+   *
+   * 数据结构：
+   * data = {
+   *   habits: [
+   *     {
+   *       id: "随机ID",                          // 唯一标识
+   *       name: "早起 7:00",                     // 习惯名称
+   *       completed: { "2026-05-21": true, ... }, // 日期 → 是否完成
+   *       streak: 3                              // 连续天数（不持久化，每次 render 重算）
+   *     },
+   *     ...
+   *   ],
+   *   streakDays: 5,          // 全局全勤连续天数（不持久化，每次 render 重算）
+   *   lastActive: "2026-05-21" // 上次打开页面的日期，用于跨天检测
+   * }
+   */
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.habits && Array.isArray(parsed.habits)) return parsed;
+      }
+    } catch (e) { /* ignore */ }
+    return {
+      habits: [
+        { id: uid(), name: '早起 7:00', completed: {}, streak: 0 },
+        { id: uid(), name: '锻炼 30 分钟', completed: {}, streak: 0 },
+        { id: uid(), name: '阅读 20 页', completed: {}, streak: 0 },
+        { id: uid(), name: '冥想 10 分钟', completed: {}, streak: 0 },
+        { id: uid(), name: '不喝含糖饮料', completed: {}, streak: 0 },
+      ],
+      streakDays: 0,
+      lastActive: null,
+    };
+  }
+
+  /** 将 data 序列化写入 localStorage，写入前清理超过 400 天的旧记录 */
+  function saveData() {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 400);
+    const cutoffStr = dateStrFrom(cutoff);
+    for (const habit of data.habits) {
+      for (const key of Object.keys(habit.completed)) {
+        if (key < cutoffStr) delete habit.completed[key];
+      }
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  /** 生成简短的随机 ID */
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  // =========================================================================
+  // 2. 连续天数计算 —— 每次 render() 从原始 completed 数据重新计算
+  //    streak 值本身不持久化，避免数据不一致
+  // =========================================================================
+
+  /** 更新所有习惯的 streak 和全局 streakDays */
+  function updateStreaks() {
+    for (const habit of data.habits) {
+      habit.streak = calcHabitStreak(habit);
+    }
+    data.streakDays = calcGlobalStreak();
+    data.lastActive = today;
+  }
+
+  /**
+   * 计算单个习惯的连续打卡天数
+   * 算法：从今天往前数，已完成 +1，未完成 break
+   * （今天未完成则从昨天开始数）
+   */
+  function calcHabitStreak(habit) {
+    let streak = 0;
+    const d = new Date();
+    // Check from today backwards
+    for (let i = 0; i < 365; i++) {
+      const dateStr = dateStrFrom(d);
+      if (habit.completed[dateStr]) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else if (i === 0) {
+        // Today not done yet, check from yesterday
+        d.setDate(d.getDate() - 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  /**
+   * 计算全局全勤连续天数
+   * 算法：从今天往前数，当天"所有习惯"都完成才算 +1，否则 break
+   */
+  function calcGlobalStreak() {
+    let streak = 0;
+    const d = new Date();
+    for (let i = 0; i < 365; i++) {
+      const dateStr = dateStrFrom(d);
+      const allDone = data.habits.length > 0 &&
+        data.habits.every(h => h.completed[dateStr]);
+      if (allDone) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      } else if (i === 0) {
+        d.setDate(d.getDate() - 1);
+        continue;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  /** Date 对象 → "YYYY-MM-DD" 字符串 */
+  function dateStrFrom(d) {
+    return d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  /** 获取相对今天的偏移日期，offset=-1 即昨天 */
+  function getDateOffset(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return dateStrFrom(d);
+  }
+
+  /** 返回今日的完成数 / 总数 */
+  function todayStats() {
+    const total = data.habits.length;
+    const done = data.habits.filter(h => h.completed[today]).length;
+    return { total, done };
+  }
+
+  // =========================================================================
+  // 3. 渲染层 —— render() 是总调度函数，调用顺序:
+  //    updateStreaks() → saveData() → renderDate() → renderRing()
+  //    → renderHabits() → renderHeatmap()
+  // =========================================================================
+
+  /** 总渲染入口：每次数据变更后调用 */
+  function render() {
+    today = getToday();
+    updateStreaks();
+    saveData();
+    renderDate();
+    renderRing();
+    renderHabits();
+    renderHeatmap();
+  }
+
+  /** 渲染顶部日期，格式: 2026年5月21日 星期四 */
+  function renderDate() {
+    const d = new Date();
+    const days = ['日', '一', '二', '三', '四', '五', '六'];
+    document.getElementById('dateDisplay').textContent =
+      d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + days[d.getDay()];
+  }
+
+  /**
+   * 渲染进度圆环和连续天数
+   * 圆环通过 stroke-dashoffset 控制弧长，total=0 时 pct=0 避免除以零
+   */
+  function renderRing() {
+    const { total, done } = todayStats();
+    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+    const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
+    document.getElementById('ringFg').style.strokeDashoffset = offset;
+    document.getElementById('pctText').textContent = pct + '%';
+    document.getElementById('doneLabel').textContent = done + '/' + total;
+    document.getElementById('totalStreak').textContent = data.streakDays;
+  }
+
+  /**
+   * 渲染习惯列表
+   * 使用 innerHTML + 事件委托（父元素 #habitList 统一监听点击）
+   * 已完成的项添加 .done 类，触发放大 + 删除线样式
+   */
+  function renderHabits() {
+    const list = document.getElementById('habitList');
+    list.innerHTML = data.habits.map((h, i) => {
+      const isDone = h.completed[today];
+      const streakStr = h.streak > 0 ? '🔥 连续 <span>' + h.streak + '</span> 天' : '还未开始';
+      return `
+        <div class="habit-item${isDone ? ' done' : ''}" data-index="${i}">
+          <div class="check-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <div class="habit-info">
+            <div class="habit-name">${esc(h.name)}</div>
+            <div class="habit-streak">${streakStr}</div>
+          </div>
+          <button class="habit-delete" data-action="delete" data-index="${i}" title="删除">×</button>
+        </div>`;
+    }).join('');
+  }
+
+  /**
+   * 渲染近 4 周热力图
+   * 28 个小方块，按完成比例分 4 级颜色: lv1~lv4
+   */
+  function renderHeatmap() {
+    const container = document.getElementById('heatmap');
+    const days = [];
+    for (let i = 27; i >= 0; i--) {
+      days.push(getDateOffset(-i));
+    }
+    container.innerHTML = days.map(dateStr => {
+      const done = data.habits.filter(h => h.completed[dateStr]).length;
+      const total = data.habits.length || 1;
+      const ratio = done / total;
+      let lv = '';
+      if (ratio >= 1) lv = 'lv4';
+      else if (ratio >= 0.66) lv = 'lv3';
+      else if (ratio >= 0.33) lv = 'lv2';
+      else if (ratio > 0) lv = 'lv1';
+      return '<div class="day ' + lv + '" title="' + dateStr + ': ' + done + '/' + total + '"></div>';
+    }).join('');
+  }
+
+  /** XSS 防护：转义 HTML 特殊字符 */
+  function esc(s) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return s.replace(/[&<>"']/g, c => map[c]);
+  }
+
+  // =========================================================================
+  // 4. 彩带动画 —— 全部习惯完成时触发
+  // =========================================================================
+
+  /**
+   * 动态创建 60 个 confetti 元素，随机颜色/位置/延迟
+   * CSS @keyframes confetti-fall 控制下落 + 旋转
+   * 2 秒后清空 DOM
+   */
+  function celebrate() {
+    const container = document.getElementById('confetti');
+    const colors = ['#00e5e5', '#00ff66', '#ffdd00', '#ff4444', '#00aaff', '#ff00ff'];
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 60; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + '%';
+      piece.style.top = -(Math.random() * 40) + 'px';
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDelay = Math.random() * 0.4 + 's';
+      piece.style.animationDuration = (0.8 + Math.random() * 1.2) + 's';
+      frag.appendChild(piece);
+    }
+    container.appendChild(frag);
+    setTimeout(function() { container.innerHTML = ''; }, 2000);
+  }
+
+  // =========================================================================
+  // 5. 交互逻辑 —— 事件委托，所有列表点击由父元素统一处理
+  // =========================================================================
+
+  /**
+   * 习惯列表点击（事件委托）
+   * - 点击删除按钮 → splice 移除习惯
+   * - 点击其他区域 → 切换 completed[today] 状态
+   * - 全部完成时 → 触发 celebrate() 彩带动画
+   */
+  document.getElementById('habitList').addEventListener('click', function(e) {
+    const item = e.target.closest('.habit-item');
+    if (!item) return;
+    const index = parseInt(item.dataset.index);
+
+    if (e.target.closest('[data-action="delete"]')) {
+      data.habits.splice(index, 1);
+      render();
+      return;
+    }
+
+    const habit = data.habits[index];
+    if (habit.completed[today]) {
+      delete habit.completed[today];
+    } else {
+      habit.completed[today] = true;
+      const afterDone = data.habits.filter(h => h.completed[today]).length;
+      if (afterDone === data.habits.length && data.habits.length > 0) {
+        setTimeout(celebrate, 150);
+      }
+    }
+    render();
+  });
+
+  /** 添加习惯表单提交 */
+  document.getElementById('addForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const input = document.getElementById('habitInput');
+    const name = input.value.trim();
+    if (!name) return;
+    data.habits.push({ id: uid(), name: name, completed: {}, streak: 0 });
+    input.value = '';
+    render();
+  });
+
+  /** 重置今日所有打卡记录 */
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    if (confirm('确定要重置今天的所有打卡记录吗？')) {
+      const today = getToday();
+      for (const h of data.habits) {
+        delete h.completed[today];
+      }
+      render();
+    }
+  });
+
+  // =========================================================================
+  // 6. 初始化 & 午夜自动刷新
+  // =========================================================================
+
+  // 首次渲染
+  render();
+
+  // 计算距离今晚 00:00 的毫秒数，到点后每 24 小时执行一次 render()
+  const now = new Date();
+  const msToMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime();
+  setTimeout(function() { render(); setInterval(render, 86400000); }, msToMidnight + 1000);
+})();
+</script>
+</body>
+</html>
